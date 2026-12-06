@@ -1,0 +1,88 @@
+{
+  "username": "hellokaton",
+  "name": "Katon",
+  "followers": 5190,
+  "xFollowers": 11933,
+  "originalRepos": 81,
+  "personalStars": 13633,
+  "bladeStars": 5866,
+  "taleStars": 4801,
+  "totalStars": 24300,
+  "contributions365d": 34888,
+  "yearsCoding": 13,
+  "refreshedAt": "06 Dec 2026",
+  "flagshipRepos": [
+    {
+      "name": "lets-blade/blade",
+      "stars": 5866,
+      "forks": 1150,
+      "tagline": "Lightning-fast Netty Java MVC framework",
+      "languages": [
+        {
+          "name": "Java",
+          "pct": 94,
+          "color": "#b07219"
+        },
+        {
+          "name": "HTML",
+          "pct": 6,
+          "color": "#e34c26"
+        }
+      ]
+    },
+    {
+      "name": "otale/tale",
+      "stars": 4801,
+      "forks": 1438,
+      "tagline": "Minimalist self-hosted Java blog engine",
+      "languages": [
+        {
+          "name": "Java",
+          "pct": 76,
+          "color": "#b07219"
+        },
+        {
+          "name": "JS",
+          "pct": 16,
+          "color": "#f1e05a"
+        },
+        {
+          "name": "CSS",
+          "pct": 8,
+          "color": "#563d7c"
+        }
+      ]
+    },
+    {
+      "name": "hellokaton/china-ranking",
+      "stars": 312,
+      "forks": 22,
+      "tagline": "Daily China GitHub real developer ranking",
+      "languages": [
+        {
+          "name": "Astro",
+          "pct": 68,
+          "color": "#ff5a03"
+        },
+        {
+          "name": "TypeScript",
+          "pct": 32,
+          "color": "#3178c6"
+        }
+      ]
+    },
+    {
+      "name": "hellokaton/unsplash-mcp-server",
+      "stars": 240,
+      "forks": 25,
+      "tagline": "Production MCP server for Unsplash search",
+      "languages": [
+        {
+          "name": "Python",
+          "pct": 100,
+          "color": "#3572a5"
+        }
+      ]
+    }
+  ]
+}

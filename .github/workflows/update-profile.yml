@@ -1,0 +1,38 @@
+name: Refresh Public Builder Profile
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Update GitHub telemetry & render 2x Retina posters
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run build
+
+      - name: Commit updated posters if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/profile.json assets/katon-profile-*.png
+          if git diff --cached --quiet; then
+            echo "No profile changes detected."
+          else
+            git commit -m "chore(profile): refresh live builder telemetry posters"
+            git push
+          fi

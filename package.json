@@ -1,0 +1,14 @@
+{
+  "name": "hellokaton-profile",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "update": "node scripts/update-profile.mjs",
+    "render": "node scripts/render-profile.mjs",
+    "build": "node scripts/update-profile.mjs && node scripts/render-profile.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
