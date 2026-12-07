@@ -24,6 +24,77 @@ function buildFallbackWeeks() {
   return weeks;
 }
 
+/**
+ * Generate a lively, real-corner-turning arcade snake path across the 52x7 grid
+ * that actively hunts bright contribution cells (levels 1..4) without teleporting.
+ */
+function buildSnakePath(weeks) {
+  const cols = weeks.length;
+  const rows = 7;
+  const visited = new Set();
+  const key = (c, r) => `${c},${r}`;
+
+  // Collect all active (non-zero) cells, prioritizing bright peaks on the right & scattered clusters
+  const targets = [];
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      const lvl = weeks[c][r] ?? 0;
+      if (lvl > 0) targets.push({ c, r, lvl });
+    }
+  }
+
+  // Start near left-middle on a real active cell
+  let cur = { c: 0, r: 3 };
+  const path = [{ ...cur }];
+  visited.add(key(cur.c, cur.r));
+
+  const MAX_STEPS = 175;
+
+  // Greedy nearest-bright-target hunter with Manhattan stepping (always 1 orthogonal step, real 90deg turns)
+  while (path.length < MAX_STEPS) {
+    // Pick best unvisited target: balance proximity + brightness + gentle left-to-right flow
+    let best = null;
+    let bestScore = Infinity;
+    for (const t of targets) {
+      if (visited.has(key(t.c, t.r))) continue;
+      const dist = Math.abs(t.c - cur.c) + Math.abs(t.r - cur.r);
+      if (dist === 0) continue;
+      // Favor nearby cells, boost high-level cells, sweep all the way to the right-side commit peaks
+      const backwardPenalty = t.c < cur.c ? 9.0 : 0;
+      const brightBonus = t.lvl * 1.5;
+      const score = dist + backwardPenalty - brightBonus;
+      if (score < bestScore) {
+        bestScore = score;
+        best = t;
+      }
+    }
+
+    if (!best) break;
+
+    // Walk orthogonally to `best`, alternating axis preference for organic S-curves
+    let guard = 0;
+    while ((cur.c !== best.c || cur.r !== best.r) && path.length < MAX_STEPS && guard < 80) {
+      guard++;
+      const dc = Math.sign(best.c - cur.c);
+      const dr = Math.sign(best.r - cur.r);
+      const candidates = [];
+      if (dc !== 0) candidates.push({ c: cur.c + dc, r: cur.r });
+      if (dr !== 0) candidates.push({ c: cur.c, r: cur.r + dr });
+
+      // Prefer unvisited orthogonal step, or alternate vertical/horizontal to make lively turns
+      let next = candidates.find((p) => !visited.has(key(p.c, p.r)));
+      if (!next) {
+        next = candidates[path.length % candidates.length] || candidates[0];
+      }
+      cur = next;
+      path.push({ ...cur });
+      visited.add(key(cur.c, cur.r));
+    }
+  }
+
+  return path;
+}
+
 function buildSvg(data, avatarDataUri, theme) {
   const isLight = theme === "light";
   const weeks =
@@ -41,12 +112,13 @@ function buildSvg(data, avatarDataUri, theme) {
         sub: "#4a433b",
         muted: "#7d7366",
         gold: "#9c681c",
-        goldBright: "#b87a20",
         accent: "#b85d19",
         cells: ["#ebe4d8", "#e2cba4", "#d1a86a", "#b88236", "#8c5914"],
+        eaten: "#f3eee5",
+        flash: "#ff8c38",
         snakeHead: "#181512",
         snakeBody: "#b87a20",
-        snakeEye: "#faf7f2",
+        snakeTail: "#d4a359",
         avatarBg: "#efe9df",
       }
     : {
@@ -58,17 +130,18 @@ function buildSvg(data, avatarDataUri, theme) {
         sub: "#dfd7ca",
         muted: "#8c8172",
         gold: "#d4a359",
-        goldBright: "#f3b75f",
         accent: "#f3b75f",
         cells: ["#171411", "#4a2e19", "#8c5223", "#c97a2d", "#f3b75f"],
-        snakeHead: "#fff1d0",
-        snakeBody: "#f2c572",
-        snakeEye: "#0b0a09",
+        eaten: "#110f0d",
+        flash: "#fff4d6",
+        snakeHead: "#fff4d6",
+        snakeBody: "#f3b75f",
+        snakeTail: "#b57b2a",
         avatarBg: "#161310",
       };
 
   const starsLabel = fmtK(data.totalStars || 24300);
-  const commitsLabel = (data.contributions365d || 35006).toLocaleString("en-US");
+  const commitsLabel = (data.contributions365d || 35012).toLocaleString("en-US");
   const ghFollowers = fmtShortK(data.followers || 5190);
   const xFollowers = fmtShortK(data.xFollowers || 11933);
   const bladeK = `${((data.bladeStars || 5866) / 1000).toFixed(1)}K★`;
@@ -76,39 +149,94 @@ function buildSvg(data, avatarDataUri, theme) {
   const years = data.yearsCoding || 13;
   const origRepos = data.originalRepos || 81;
 
-  // Build 52x7 contribution cells (origin at x=28, y=318)
   const cell = 12.2;
   const gap = 3.2;
+  const step = cell + gap;
   const gx = 28;
   const gy = 324;
+
+  // Compute real multi-turn arcade snake path
+  const snakePath = buildSnakePath(weeks);
+  const N = snakePath.length;
+  const DUR = 20; // 20s full lively loop sweeping all 52 weeks (~115ms per step)
+  const SNAKE_LEN = 8;
+
+  // Map first visit step for each cell so cells actually flash & get eaten on contact!
+  const eatenAt = new Map();
+  for (let i = 0; i < N; i++) {
+    const k = `${snakePath[i].c},${snakePath[i].r}`;
+    if (!eatenAt.has(k)) eatenAt.set(k, i);
+  }
+
+  const cellCss = [];
   const cellRects = [];
+  let eatIdx = 0;
+
   for (let col = 0; col < weeks.length; col++) {
     const days = weeks[col];
     for (let row = 0; row < days.length; row++) {
       const lvl = days[row] ?? 0;
-      const x = (gx + col * (cell + gap)).toFixed(1);
-      const y = (gy + row * (cell + gap)).toFixed(1);
-      cellRects.push(
-        `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2.2" fill="${c.cells[lvl]}"/>`,
-      );
+      const x = (gx + col * step).toFixed(1);
+      const y = (gy + row * step).toFixed(1);
+      const baseFill = c.cells[lvl];
+      const hitStep = eatenAt.get(`${col},${row}`);
+
+      if (hitStep !== undefined && lvl > 0) {
+        const cls = `e${eatIdx++}`;
+        const pHit = ((hitStep / N) * 92).toFixed(2);
+        const pBefore = Math.max(0, Number(pHit) - 0.15).toFixed(2);
+        const pFlash = Math.min(95, Number(pHit) + 1.1).toFixed(2);
+        cellCss.push(
+          `.${cls}{animation:${cls} ${DUR}s linear infinite}@keyframes ${cls}{0%,${pBefore}%{fill:${baseFill}}${pHit}%{fill:${c.flash}}${pFlash}%,95%{fill:${c.eaten}}100%{fill:${baseFill}}}`,
+        );
+        cellRects.push(
+          `<rect class="${cls}" x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2.2" fill="${baseFill}"/>`,
+        );
+      } else {
+        cellRects.push(
+          `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2.2" fill="${baseFill}"/>`,
+        );
+      }
     }
   }
 
-  // Animated 8-segment glowing snake gliding smoothly along row 3 (y = gy + 3*(cell+gap))
-  const snakeY = (gy + 3 * (cell + gap)).toFixed(1);
-  const step = cell + gap;
-  const snakeSegs = [0.24, 0.36, 0.48, 0.62, 0.76, 0.88, 0.96, 1.0]
-    .map((op, i) => {
-      const sx = (gx + i * step).toFixed(1);
-      const isHead = i === 7;
-      const eyes = isHead
-        ? `<circle cx="${(gx + i * step + cell * 0.72).toFixed(1)}" cy="${(Number(snakeY) + cell * 0.32).toFixed(1)}" r="1.4" fill="${c.snakeEye}"/><circle cx="${(gx + i * step + cell * 0.72).toFixed(1)}" cy="${(Number(snakeY) + cell * 0.68).toFixed(1)}" r="1.4" fill="${c.snakeEye}"/>`
-        : "";
-      return `<rect x="${sx}" y="${snakeY}" width="${cell}" height="${cell}" rx="2.6" fill="${isHead ? c.snakeHead : c.snakeBody}" opacity="${op}"/>${eyes}`;
-    })
-    .join("");
+  // Generate per-segment CSS keyframes so each segment bends independently around every 90deg corner!
+  const segCss = [];
+  const segRects = [];
+  const segSizes = [12.6, 11.8, 11.2, 10.6, 9.8, 9.0, 8.2, 7.2];
+  const segOpacities = [1.0, 0.96, 0.9, 0.84, 0.76, 0.66, 0.54, 0.42];
 
-  const maxGlidePx = Math.round(42 * step);
+  for (let s = 0; s < SNAKE_LEN; s++) {
+    const frames = [];
+    for (let i = 0; i < N; i++) {
+      const idx = Math.max(0, i - s);
+      const pt = snakePath[idx];
+      const pct = ((i / (N - 1)) * 93).toFixed(2);
+      const tx = (gx + pt.c * step + (cell - segSizes[s]) / 2).toFixed(1);
+      const ty = (gy + pt.r * step + (cell - segSizes[s]) / 2).toFixed(1);
+      frames.push(`${pct}%{transform:translate(${tx}px,${ty}px)}`);
+    }
+    // Hold at end briefly, then fade out cleanly at 97% before restarting at 0%
+    const lastPt = snakePath[Math.max(0, N - 1 - s)];
+    const ltx = (gx + lastPt.c * step + (cell - segSizes[s]) / 2).toFixed(1);
+    const lty = (gy + lastPt.r * step + (cell - segSizes[s]) / 2).toFixed(1);
+    frames.push(`95%{transform:translate(${ltx}px,${lty}px);opacity:${segOpacities[s]}}`);
+    frames.push(`97.5%{transform:translate(${ltx}px,${lty}px);opacity:0}`);
+    const p0 = snakePath[0];
+    const tx0 = (gx + p0.c * step + (cell - segSizes[s]) / 2).toFixed(1);
+    const ty0 = (gy + p0.r * step + (cell - segSizes[s]) / 2).toFixed(1);
+    frames.push(`99%{transform:translate(${tx0}px,${ty0}px);opacity:0}`);
+    frames.push(`100%{transform:translate(${tx0}px,${ty0}px);opacity:${segOpacities[s]}}`);
+
+    segCss.push(`.s${s}{animation:s${s} ${DUR}s linear infinite}@keyframes s${s}{${frames.join("")}}`);
+
+    const fill = s === 0 ? c.snakeHead : s >= 5 ? c.snakeTail : c.snakeBody;
+    const rx = s === 0 ? 3.2 : 2.8;
+    // Render tail first, head last so head stays on top
+    segRects.unshift(
+      `<rect class="s${s}" x="0" y="0" width="${segSizes[s]}" height="${segSizes[s]}" rx="${rx}" fill="${fill}" opacity="${segOpacities[s]}"/>`,
+    );
+  }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 456" width="860" height="456" role="img" aria-label="Katon (@hellokaton) — AI Native Builder. ${starsLabel} GitHub Stars, ${commitsLabel} commits in 365 days.">
   <defs>
@@ -118,21 +246,12 @@ function buildSvg(data, avatarDataUri, theme) {
     <style>
       .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; }
       .serif { font-family: Georgia, "Instrument Serif", "Times New Roman", serif; }
-      .pulse { animation: pulse 2.2s ease-in-out infinite; }
-      .snake { animation: glide 14s ease-in-out infinite; }
-      @keyframes pulse {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.32; }
-      }
-      @keyframes glide {
-        0%   { transform: translateX(0px); }
-        48%  { transform: translateX(${maxGlidePx}px); }
-        52%  { transform: translateX(${maxGlidePx}px); }
-        100% { transform: translateX(0px); }
-      }
+      .pulse { animation: pulse 1.8s ease-in-out infinite; }
+      @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.28; } }
+      ${cellCss.join("\n      ")}
+      ${segCss.join("\n      ")}
       @media (prefers-reduced-motion: reduce) {
-        .pulse, .snake { animation: none; }
-        .snake { transform: translateX(${Math.round(33 * step)}px); }
+        * { animation: none !important; }
       }
     </style>
   </defs>
@@ -197,11 +316,11 @@ function buildSvg(data, avatarDataUri, theme) {
     <text x="832" y="302" text-anchor="end" font-size="11" fill="${c.muted}">SCORE <tspan fill="${c.ink}" font-weight="700">${commitsLabel}</tspan>  |  HIGH <tspan fill="${c.gold}" font-weight="700">${starsLabel} ★</tspan></text>
   </g>
 
-  <!-- 52-Week Contribution Grid -->
+  <!-- 52-Week Contribution Grid (cells flash & get eaten as snake visits) -->
   <g>${cellRects.join("")}</g>
 
-  <!-- Live Gliding Snake (CSS @keyframes, 0 JS) -->
-  <g class="snake">${snakeSegs}</g>
+  <!-- Live Multi-Turn Articulated Snake (each segment independently follows corners) -->
+  <g>${segRects.join("")}</g>
 </svg>
 `;
 }
