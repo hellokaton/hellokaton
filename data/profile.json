@@ -4,13 +4,13 @@
   "followers": 5186,
   "xFollowers": 11933,
   "originalRepos": 81,
-  "personalStars": 13644,
+  "personalStars": 13643,
   "bladeStars": 5868,
-  "taleStars": 4795,
-  "totalStars": 24307,
-  "contributions365d": 37184,
+  "taleStars": 4794,
+  "totalStars": 24305,
+  "contributions365d": 37698,
   "yearsCoding": 13,
-  "refreshedAt": "22 Dec 2026",
+  "refreshedAt": "23 Dec 2026",
   "calendarWeeks": [
     [
       1,
@@ -474,6 +474,7 @@
     [
       1,
       1,
+      2,
       1
     ]
   ]
