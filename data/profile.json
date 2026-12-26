@@ -1,16 +1,16 @@
 {
   "username": "hellokaton",
   "name": "Katon",
-  "followers": 5186,
+  "followers": 5185,
   "xFollowers": 11933,
-  "originalRepos": 81,
-  "personalStars": 13646,
+  "originalRepos": 82,
+  "personalStars": 13647,
   "bladeStars": 5869,
   "taleStars": 4794,
-  "totalStars": 24309,
-  "contributions365d": 38692,
+  "totalStars": 24310,
+  "contributions365d": 38922,
   "yearsCoding": 13,
-  "refreshedAt": "25 Dec 2026",
+  "refreshedAt": "26 Dec 2026",
   "calendarWeeks": [
     [
       1,
@@ -477,6 +477,7 @@
       1,
       2,
       3,
+      1,
       1
     ]
   ]
